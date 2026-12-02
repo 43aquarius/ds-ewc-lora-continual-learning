@@ -1,0 +1,66 @@
+\begin{thebibliography}{10}
+
+\bibitem{fawi2024curlora}
+Muhammad Fawi.
+\newblock Cur-lora: Stable llm continual fine-tuning and catastrophic
+  forgetting mitigation.
+\newblock {\em arXiv preprint arXiv:2408.14572}, 2024.
+
+\bibitem{hu2021lora}
+Edward~J. Hu, Yelong Shen, Phillip Wallis, Zeyuan Allen-Zhu, Yuanzhi Li, Shean
+  Wang, Lu~Wang, and Weizhu Chen.
+\newblock Lora: Low-rank adaptation of large language models.
+\newblock {\em arXiv preprint arXiv:2106.09685}, 2021.
+
+\bibitem{kirkpatrick2016ewc}
+James Kirkpatrick, Razvan Pascanu, Neil Rabinowitz, Joel Veness, Guillaume
+  Desjardins, Andrei~A. Rusu, Kieran Milan, John Quan, Tiago Ramalho, Agnieszka
+  Grabska-Barwinska, Demis Hassabis, Claudia Clopath, Dharshan Kumaran, and
+  Raia Hadsell.
+\newblock Overcoming catastrophic forgetting in neural networks.
+\newblock {\em arXiv preprint arXiv:1612.00796}, 2016.
+
+\bibitem{koubbi2024meanfield}
+Hugo Koubbi, Louis Hernandez, and Matthieu Boussard.
+\newblock Understanding catastrophic forgetting in lora via mean-field
+  attention dynamics.
+\newblock {\em arXiv preprint arXiv:2402.15415}, 2024.
+
+\bibitem{liu2026codelora}
+Maoqi Liu, Quan Fang, and Yufei He.
+\newblock Code-lora: Mitigating the orthogonality dilemma in continual learning
+  of llms via knowledge consolidation and decoupling.
+\newblock {\em arXiv preprint arXiv:2610.08312}, 2026.
+
+\bibitem{shi2024survey}
+Haizhou Shi, Zihao Xu, Hengyi Wang, Weiyi Qin, Wenyuan Wang, Yibin Wang, Zifeng
+  Wang, Sayna Ebrahimi, and Hao Wang.
+\newblock Continual learning of large language models: A comprehensive survey.
+\newblock {\em arXiv preprint arXiv:2404.16789}, 2024.
+
+\bibitem{tang2025extreme}
+Pengwei Tang, Xiaolin Hu, Yong Liu, Lizhong Ding, Dongjie Zhang, Xing Wu, and
+  Debing Zhang.
+\newblock Put the space of lora initialization to the extreme to preserve
+  pre-trained knowledge.
+\newblock {\em arXiv preprint arXiv:2503.02659}, 2025.
+
+\bibitem{wang2023olora}
+Xiao Wang, Tianze Chen, Qiming Ge, Han Xia, Rong Bao, Rui Zheng, Qi~Zhang, Tao
+  Gui, and Xuanjing Huang.
+\newblock Orthogonal subspace learning for language model continual learning.
+\newblock {\em arXiv preprint arXiv:2310.14152}, 2023.
+
+\bibitem{wu2024survey}
+Tongtong Wu, Linhao Luo, Yuan-Fang Li, Shirui Pan, Thuy-Trang Vu, and
+  Gholamreza Haffari.
+\newblock Continual learning for large language models: A survey.
+\newblock {\em arXiv preprint arXiv:2402.01364}, 2024.
+
+\bibitem{xiong2025oplora}
+Yifeng Xiong and Xiaohui Xie.
+\newblock Oplora: Orthogonal projection lora prevents catastrophic forgetting
+  during parameter-efficient fine-tuning.
+\newblock {\em arXiv preprint arXiv:2510.13003}, 2025.
+
+\end{thebibliography}

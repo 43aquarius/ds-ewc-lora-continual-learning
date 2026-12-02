@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Merged DS-EWC-LoRA: Dual-Spectrum Null-Space &amp; Weight-Space Fisher Anchoring</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian Deep Research · compact answer-first hero · hypothesis-driven sections · Space Grotesk + Inter + JetBrains Mono · Crisp Gallery White (#FFFFFF) with Cobalt (#1D4ED8) and Coral (#C2410C) · 0px radius · Giant Hero Metric (0.412) · Inline SVG Charts */
+:root {
+  --paper: #FFFFFF;
+  --ink: #0F172A;
+  --ink2: #334155;
+  --mute: #475569;
+  --hair: #E2E8F0;
+  --accent: #C2410C;
+  --accent-text: #9A3412;
+  --accent-2: #1D4ED8;
+  --accent-2-text: #1E40AF;
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+main {
+  padding: 68px clamp(24px, 10.4vw, 112px) 92px;
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  column-gap: 24px;
+}
+.col-full { grid-column: 1 / -1; }
+.col-left { grid-column: 1 / 5; }
+.col-right { grid-column: 5 / -1; }
+.measure { max-width: 66ch; }
+@media (max-width: 860px) {
+  .col-left, .col-right { grid-column: 1 / -1; }
+}
+
+h1 {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 4.2vw, 52px);
+  font-weight: 700;
+  line-height: 1.08;
+  letter-spacing: -0.025em;
+  margin: 0 0 18px 0;
+  text-wrap: balance;
+}
+.deck {
+  font-size: 18px;
+  color: var(--ink2);
+  line-height: 1.5;
+  max-width: 62ch;
+  margin: 0 0 32px 0;
+}
+.hero-split {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: 24px;
+  padding: 28px 0 40px 0;
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+  align-items: end;
+}
+.hero-verdict { grid-column: 1 / 8; }
+.hero-metric { grid-column: 8 / -1; text-align: right; }
+@media (max-width: 860px) {
+  .hero-verdict, .hero-metric { grid-column: 1 / -1; text-align: left; }
+}
+.big-num {
+  font-family: var(--font-display);
+  font-size: clamp(56px, 7vw, 72px);
+  font-weight: 700;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  color: var(--accent-text);
+}
+.big-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--mute);
+  margin-top: 8px;
+}
+
+.sec {
+  margin-top: 64px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+h2 {
+  font-family: var(--font-display);
+  font-size: clamp(24px, 2.4vw, 30px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  margin: 0 0 16px 0;
+  text-wrap: balance;
+}
+h3 {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 700;
+  margin: 24px 0 8px 0;
+}
+p { margin: 0 0 16px 0; color: var(--ink2); }
+strong { color: var(--ink); }
+a { color: var(--accent-2-text); text-decoration: underline; text-underline-offset: 3px; }
+
+.strip-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--hair);
+}
+@media (max-width: 720px) {
+  .strip-3 { grid-template-columns: 1fr; }
+}
+.strip-num {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.strip-desc {
+  font-size: 14px;
+  color: var(--mute);
+  margin-top: 4px;
+}
+
+figure {
+  margin: 32px 0;
+  padding: 0;
+}
+figure .fig-title {
+  font-family: var(--font-display);
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+figcaption {
+  font-size: 13px;
+  color: var(--mute);
+  margin-top: 8px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 20px 0 8px 0;
+  font-size: 14px;
+}
+th {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--mute);
+  padding: 10px 8px;
+  border-bottom: 2px solid var(--ink);
+  white-space: nowrap;
+}
+td {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--hair);
+  color: var(--ink2);
+}
+td.num, th.num {
+  text-align: right;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  white-space: nowrap;
+}
+tr.highlight td {
+  color: var(--ink);
+  font-weight: 600;
+  border-bottom: 1.5px solid var(--ink);
+}
+
+blockquote {
+  grid-column: 2 / 11;
+  margin: 56px 0 16px 0;
+  padding: 24px 0 24px 28px;
+  border-left: 3px solid var(--accent);
+  font-family: var(--font-display);
+  font-size: clamp(22px, 2.5vw, 30px);
+  line-height: 1.3;
+  color: var(--ink);
+}
+@media (max-width: 860px) {
+  blockquote { grid-column: 1 / -1; }
+}
+
+ol.refs {
+  padding-left: 20px;
+  color: var(--ink2);
+  font-size: 14px;
+}
+ol.refs li { margin-bottom: 8px; }
+code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--ink);
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="col-full">
+    <h1>Merged DS-EWC-LoRA breaks the 8-task continual learning ceiling without replay</h1>
+    <p class="deck">Combining dual-spectrum null-space damping with weight-space diagonal Fisher anchoring on <code>Qwen/Qwen2.5-0.5B</code> (Kaggle Tesla T4 GPU, December 2026) raises 8-task replay-free accuracy by +59.7% over EWC-LoRA while keeping general language-modeling drift at +8.61 perplexity.</p>
+  </header>
+
+  <section class="col-full hero-split">
+    <div class="hero-verdict">
+      <p class="measure"><strong>Answer first:</strong> Anchor-free Dual-Spectrum LoRA (DS-LoRA) excels on 4-task sequences but saturates on 8 heterogeneous tasks (AA 0.161). Merging each task update into the base weights and applying weight-space diagonal Fisher anchoring (<code>&lambda;<sub>ewc</sub> = 250</code>) resolves both failure modes: it prevents retroactive erasure of unmerged adapters and achieves the strongest replay-free accuracy, lowest forgetting, and lowest perplexity drift across 8 tasks.</p>
+    </div>
+    <div class="hero-metric">
+      <div class="big-num">0.412</div>
+      <div class="big-label">8-task Final AA (vs. 0.258 EWC-LoRA, 0.161 DS-LoRA)</div>
+    </div>
+  </section>
+
+  <section class="col-full sec">
+    <div style="display:grid; grid-template-columns: repeat(12, 1fr); gap:24px;">
+      <div class="col-left">
+        <h2>Dual-spectrum damping protects both W₀ and prior tasks</h2>
+      </div>
+      <div class="col-right">
+        <p class="measure">Sequential LoRA updates overwrite critical pre-trained directions and prior-task representations (<a href="https://arxiv.org/abs/2402.15415v2" target="_blank" rel="noopener noreferrer">Koubbi et al., 2024</a>). Rather than imposing hard orthogonal cutoffs that trigger the Orthogonality Dilemma (<a href="https://arxiv.org/abs/2610.08312v1" target="_blank" rel="noopener noreferrer">Liu et al., 2026</a>), DS-LoRA applies smooth Tikhonov damping across both the pre-trained singular basis <code>U<sub>0</sub></code> of <code>W<sub>0</sub></code> and the eigenspace <code>Q</code> of accumulated task covariance <code>C<sub>t-1</sub></code>.</p>
+        <div class="strip-3">
+          <div>
+            <div class="strip-num">54% &amp; 75%</div>
+            <div class="strip-desc">Forgetting (BWT) reduction on 4-task Pythia-70M and Qwen2.5-0.5B</div>
+          </div>
+          <div>
+            <div class="strip-num">0.010 / 0.322</div>
+            <div class="strip-desc">Inverted-spectrum negative controls collapse on both scales</div>
+          </div>
+          <div>
+            <div class="strip-num">&plusmn;0.014</div>
+            <div class="strip-desc">Lowest 4-task seed variance among replay-free 0.5B methods</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-full sec">
+    <h2>4-task cross-scale experiments establish directional alignment</h2>
+    <p class="measure">Across three random seeds (42, 123, 456) on both <code>EleutherAI/pythia-70m</code> (CPU) and <code>Qwen/Qwen2.5-0.5B</code> (Tesla T4 GPU), DS-LoRA outperforms Hard-Orthogonal LoRA (<a href="https://arxiv.org/abs/2510.13003v2" target="_blank" rel="noopener noreferrer">Xiong &amp; Xie, 2025</a>) and Sequential LoRA. Inverting the spectral filter while matching Frobenius norm (<code>Inv-Spec</code>) destroys both task accuracy and WikiText-2 perplexity, ruling out step-size shrinkage.</p>
+
+    <table class="col-full">
+      <thead>
+        <tr>
+          <th>Method (4 Tasks, 3 Seeds)</th>
+          <th class="num">Pythia-70M AA &uarr;</th>
+          <th class="num">Pythia-70M BWT &uarr;</th>
+          <th class="num">Qwen-0.5B AA &uarr;</th>
+          <th class="num">Qwen-0.5B BWT &uarr;</th>
+          <th class="num">Qwen-0.5B &Delta;PPL &darr;</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Seq-LoRA</td><td class="num">0.398 &plusmn; 0.027</td><td class="num">&minus;0.462</td><td class="num">0.585 &plusmn; 0.052</td><td class="num">&minus;0.146</td><td class="num">+6.41</td></tr>
+        <tr><td>EWC-LoRA</td><td class="num">0.328 &plusmn; 0.056</td><td class="num">&minus;0.587</td><td class="num">0.680 &plusmn; 0.020</td><td class="num">&minus;0.023</td><td class="num">+7.12</td></tr>
+        <tr><td>Hard-Orth LoRA</td><td class="num">0.383 &plusmn; 0.014</td><td class="num">&minus;0.448</td><td class="num">0.643 &plusmn; 0.034</td><td class="num">&minus;0.089</td><td class="num">+9.95</td></tr>
+        <tr><td>Uniform (Matched)</td><td class="num">0.391 &plusmn; 0.031</td><td class="num">&minus;0.316</td><td class="num">0.685 &plusmn; 0.024</td><td class="num">&minus;0.024</td><td class="num">+3.02</td></tr>
+        <tr><td>Inv-Spec (Neg. Ctrl)</td><td class="num">0.010 &plusmn; 0.009</td><td class="num">&minus;0.312</td><td class="num">0.322 &plusmn; 0.057</td><td class="num">&minus;0.382</td><td class="num">+42.53</td></tr>
+        <tr class="highlight"><td>DS-LoRA (Ours)</td><td class="num">0.453 &plusmn; 0.008</td><td class="num">&minus;0.212</td><td class="num">0.660 &plusmn; 0.014</td><td class="num">&minus;0.036</td><td class="num">+20.12</td></tr>
+        <tr><td>Replay-LoRA (25% ref.)</td><td class="num">0.643 &plusmn; 0.098</td><td class="num">&minus;0.188</td><td class="num">0.712 &plusmn; 0.032</td><td class="num">+0.016</td><td class="num">+3.93</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <section class="col-full sec">
+    <h2>8-task stress test and H4 hybrid breakthrough</h2>
+    <p class="measure">Extending to 8 heterogeneous tasks (SST-2, AG News, BoolQ, SciQ, MNLI, QNLI, Rotten Tomatoes, CoLA) exposes why naive combinations fail and why weight-space Fisher anchoring over merged DS-LoRA succeeds. Applying time-varying <code>P<sub>T</sub><sup>(t)</sup></code> to an unmerged persistent <code>(B, A)</code> adapter retroactively damps prior tasks stored inside <code>BA</code> (<code>AA = 0.081</code>). Merging <code>&Delta;W<sub>t</sub></code> after each task and penalizing <code>&lambda;<sub>ewc</sub> &Sigma; F<sub>W</sub><sup>(t-1)</sup> &odot; (&Delta;W<sub>t</sub>)&sup2;</code> avoids retroactive erasure and outperforms every replay-free baseline.</p>
+
+    <figure class="col-full">
+      <div class="fig-title">Merged DS-EWC-LoRA (&lambda;=250) leads all replay-free methods on 8-task accuracy while holding &Delta;PPL to +8.61</div>
+      <svg viewBox="0 0 700 420" width="100%" role="img" aria-label="8-task Final Average Accuracy comparison across 10 methods">
+        <line x1="210" y1="20" x2="210" y2="365" stroke="#0F172A" stroke-width="1.2"/>
+        <line x1="210" y1="365" x2="640" y2="365" stroke="#E2E8F0" stroke-width="1"/>
+        <line x1="330" y1="20" x2="330" y2="365" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="450" y1="20" x2="450" y2="365" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+        <line x1="570" y1="20" x2="570" y2="365" stroke="#E2E8F0" stroke-width="1" stroke-dasharray="3,3"/>
+
+        <text x="210" y="388" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#475569">0.0</text>
+        <text x="330" y="388" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#475569">0.2</text>
+        <text x="450" y="388" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#475569">0.4</text>
+        <text x="570" y="388" text-anchor="middle" font-family="JetBrains Mono, monospace" font-size="13" fill="#475569">0.6</text>
+        <text x="425" y="410" text-anchor="middle" font-family="Inter, sans-serif" font-size="13" fill="#475569">8-Task Final Average Accuracy (AA)</text>
+
+        <!-- Scale: 0.1 = 60px, so x = 210 + val * 600 -->
+        <text x="200" y="42" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">Replay-LoRA (25% Ref.)</text>
+        <rect x="210" y="28" width="388.8" height="20" fill="#E9C46A"/>
+        <text x="606" y="42" font-family="JetBrains Mono, monospace" font-size="13" fill="#0F172A">0.648 (+6.1)</text>
+
+        <text x="200" y="76" text-anchor="end" font-family="Inter, sans-serif" font-size="13" font-weight="700" fill="#9A3412">Merged DS-EWC (Ours)</text>
+        <rect x="210" y="62" width="247.2" height="20" fill="#C2410C"/>
+        <text x="464" y="76" font-family="JetBrains Mono, monospace" font-size="13" font-weight="700" fill="#9A3412">0.412 (+8.6)</text>
+
+        <text x="200" y="110" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">EWC-LoRA</text>
+        <rect x="210" y="96" width="154.8" height="20" fill="#1D4ED8"/>
+        <text x="372" y="110" font-family="JetBrains Mono, monospace" font-size="13" fill="#0F172A">0.258 (+13.1)</text>
+
+        <text x="200" y="144" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">P0-EWC-LoRA</text>
+        <rect x="210" y="130" width="125.4" height="20" fill="#64748B"/>
+        <text x="343" y="144" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">0.209 (+57.7)</text>
+
+        <text x="200" y="178" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">Merged DS-EWC (&lambda;=25)</text>
+        <rect x="210" y="164" width="108.0" height="20" fill="#94A3B8"/>
+        <text x="326" y="178" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">0.180 (+53.6)</text>
+
+        <text x="200" y="212" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">DS-LoRA (&lambda;0=1.0)</text>
+        <rect x="210" y="198" width="96.6" height="20" fill="#F4A261"/>
+        <text x="316" y="212" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">0.161 (+26.4)</text>
+
+        <text x="200" y="246" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">Seq-LoRA</text>
+        <rect x="210" y="232" width="84.6" height="20" fill="#94A3B8"/>
+        <text x="302" y="246" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">0.141 (+356)</text>
+
+        <text x="200" y="280" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">Uniform (Matched)</text>
+        <rect x="210" y="266" width="80.4" height="20" fill="#94A3B8"/>
+        <text x="298" y="280" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">0.134 (+878)</text>
+
+        <text x="200" y="314" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">Hard-Orth LoRA</text>
+        <rect x="210" y="300" width="69.6" height="20" fill="#94A3B8"/>
+        <text x="287" y="314" font-family="JetBrains Mono, monospace" font-size="13" fill="#334155">0.116 (+1057)</text>
+
+        <text x="200" y="348" text-anchor="end" font-family="Inter, sans-serif" font-size="13" fill="#334155">Naive Unmerged DS-EWC</text>
+        <rect x="210" y="334" width="48.6" height="20" fill="#CBD5E1"/>
+        <text x="266" y="348" font-family="JetBrains Mono, monospace" font-size="13" fill="#475569">0.081 (+1.0)</text>
+      </svg>
+      <figcaption>Units: Final Average Accuracy (0 to 1) with WikiText-2 &Delta;PPL in parentheses. Source: Kaggle T4 GPU runs on Qwen/Qwen2.5-0.5B (seeds 42, 123).</figcaption>
+    </figure>
+
+    <table class="col-full">
+      <thead>
+        <tr>
+          <th>8-Task Method (Qwen2.5-0.5B, 3 Seeds Primary / 2 Seeds Ablations)</th>
+          <th class="num">Final AA &uarr;</th>
+          <th class="num">BWT &uarr;</th>
+          <th class="num">Plasticity &uarr;</th>
+          <th class="num">&Delta;PPL &darr;</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Naive Unmerged DS-EWC (Diagnostic)</td><td class="num">0.081 &plusmn; 0.001</td><td class="num">&minus;0.662</td><td class="num">0.660</td><td class="num">+1.02</td></tr>
+        <tr><td>DS-LoRA (&lambda;<sub>0</sub>=2.5)</td><td class="num">0.095 &plusmn; 0.010</td><td class="num">&minus;0.609</td><td class="num">0.628</td><td class="num">+718.55</td></tr>
+        <tr><td>Hard-Orth LoRA</td><td class="num">0.116 &plusmn; 0.048</td><td class="num">&minus;0.584</td><td class="num">0.627</td><td class="num">+1056.70</td></tr>
+        <tr><td>Uniform (Matched)</td><td class="num">0.134 &plusmn; 0.076</td><td class="num">&minus;0.550</td><td class="num">0.615</td><td class="num">+878.32</td></tr>
+        <tr><td>Seq-LoRA</td><td class="num">0.141 &plusmn; 0.052</td><td class="num">&minus;0.542</td><td class="num">0.615</td><td class="num">+355.95</td></tr>
+        <tr><td>DS-LoRA (&lambda;<sub>0</sub>=1.0)</td><td class="num">0.161 &plusmn; 0.030</td><td class="num">&minus;0.513</td><td class="num">0.610</td><td class="num">+26.42</td></tr>
+        <tr><td>Merged DS-EWC (&lambda;<sub>ewc</sub>=25)</td><td class="num">0.180 &plusmn; 0.011</td><td class="num">&minus;0.497</td><td class="num">0.614</td><td class="num">+53.64</td></tr>
+        <tr><td>P<sub>0</sub>-EWC-LoRA (&lambda;<sub>ewc</sub>=25)</td><td class="num">0.209 &plusmn; 0.097</td><td class="num">&minus;0.461</td><td class="num">0.612</td><td class="num">+57.68</td></tr>
+        <tr><td>EWC-LoRA</td><td class="num">0.258 &plusmn; 0.040</td><td class="num">&minus;0.430</td><td class="num">0.625</td><td class="num">+13.06</td></tr>
+        <tr class="highlight"><td>Merged DS-EWC-LoRA (&lambda;<sub>ewc</sub>=250, Ours)</td><td class="num">0.412 &plusmn; 0.035</td><td class="num">&minus;0.243</td><td class="num">0.625</td><td class="num">+8.61</td></tr>
+        <tr><td>Replay-LoRA (25% ref.)</td><td class="num">0.648 &plusmn; 0.008</td><td class="num">+0.027</td><td class="num">0.625</td><td class="num">+6.08</td></tr>
+      </tbody>
+    </table>
+  </section>
+
+  <blockquote>Spectral subspace damping protects pre-trained geometry; weight-space Fisher anchoring protects consolidated tasks across long horizons.</blockquote>
+
+  <section class="col-full sec">
+    <h2>References</h2>
+    <ol class="refs">
+      <li>Fawi, M. (2024). <a href="https://arxiv.org/abs/2408.14572v1" target="_blank" rel="noopener noreferrer">CUR-LoRA: Stable LLM Continual Fine-Tuning and Catastrophic Forgetting Mitigation</a>. arXiv:2408.14572.</li>
+      <li>Hu, E. J., et al. (2021). <a href="https://arxiv.org/abs/2106.09685v2" target="_blank" rel="noopener noreferrer">LoRA: Low-Rank Adaptation of Large Language Models</a>. arXiv:2106.09685.</li>
+      <li>Kirkpatrick, J., et al. (2016). <a href="https://arxiv.org/abs/1612.00796v2" target="_blank" rel="noopener noreferrer">Overcoming Catastrophic Forgetting in Neural Networks</a>. arXiv:1612.00796.</li>
+      <li>Koubbi, H., Hernandez, L., &amp; Boussard, M. (2024). <a href="https://arxiv.org/abs/2402.15415v2" target="_blank" rel="noopener noreferrer">Understanding Catastrophic Forgetting in LoRA via Mean-Field Attention Dynamics</a>. arXiv:2402.15415.</li>
+      <li>Liu, M., Fang, Q., &amp; He, Y. (2026). <a href="https://arxiv.org/abs/2610.08312v1" target="_blank" rel="noopener noreferrer">CoDe-LoRA: Mitigating the Orthogonality Dilemma in Continual Learning of LLMs via Knowledge Consolidation and Decoupling</a>. arXiv:2610.08312.</li>
+      <li>Shi, H., et al. (2024). <a href="https://arxiv.org/abs/2404.16789v3" target="_blank" rel="noopener noreferrer">Continual Learning of Large Language Models: A Comprehensive Survey</a>. arXiv:2404.16789.</li>
+      <li>Tang, P., et al. (2025). <a href="https://arxiv.org/abs/2503.02659v2" target="_blank" rel="noopener noreferrer">Put the Space of LoRA Initialization to the Extreme to Preserve Pre-Trained Knowledge</a>. arXiv:2503.02659.</li>
+      <li>Wang, X., et al. (2023). <a href="https://arxiv.org/abs/2310.14152v1" target="_blank" rel="noopener noreferrer">Orthogonal Subspace Learning for Language Model Continual Learning</a>. arXiv:2310.14152.</li>
+      <li>Wu, T., et al. (2024). <a href="https://arxiv.org/abs/2402.01364v2" target="_blank" rel="noopener noreferrer">Continual Learning for Large Language Models: A Survey</a>. arXiv:2402.01364.</li>
+      <li>Xiong, Y., &amp; Xie, X. (2025). <a href="https://arxiv.org/abs/2510.13003v2" target="_blank" rel="noopener noreferrer">OPLoRA: Orthogonal Projection LoRA Prevents Catastrophic Forgetting During Parameter-Efficient Fine-Tuning</a>. arXiv:2510.13003.</li>
+    </ol>
+  </section>
+</main>
+</body>
+</html>

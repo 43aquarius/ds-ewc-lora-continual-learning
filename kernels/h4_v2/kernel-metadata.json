@@ -1,0 +1,13 @@
+{
+  "id": "merivirrat/ds-ewc-lora-qwen2-5-0-5b-h4-v2",
+  "title": "DS-EWC-LoRA Qwen2.5-0.5B H4 v2",
+  "code_file": "ds_ewc_lora_h4_v2.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_internet": true,
+  "dataset_sources": [],
+  "competition_sources": [],
+  "kernel_sources": []
+}

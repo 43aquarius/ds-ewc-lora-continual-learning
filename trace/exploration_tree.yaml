@@ -1,0 +1,23 @@
+nodes:
+  - id: H1
+    type: decision
+    title: Dual-spectrum Tikhonov damping on Pythia-70M (4 tasks, 3 seeds)
+    result: AA=0.453, BWT=-0.212 (-54% forgetting vs Seq-LoRA)
+  - id: H2
+    type: decision
+    title: Scale to Qwen2.5-0.5B on Tesla T4 GPU (4 tasks, 3 seeds)
+    result: AA=0.660, BWT=-0.036 (-75% forgetting), Inv-Spec collapses (0.322)
+  - id: H3_lam0_25
+    type: pivot
+    title: Relax lam0=2.5 on 8-task stress test
+    failure_mode: General LM perplexity explodes (+718.55)
+    lesson: Strong W0 damping (lam0=1.0) is mandatory for long-horizon LM stability
+  - id: H4_unmerged_bug
+    type: dead_end
+    title: Naive unmerged DS-EWC with persistent (B, A)
+    failure_mode: Time-varying P_T(t) retroactively damps prior tasks stored in BA (AA=0.081, BWT=-0.662)
+    lesson: Must merge Delta W_t into base weights and anchor in weight space
+  - id: H4_merged_ds_ewc
+    type: decision
+    title: Merged DS-EWC-LoRA with weight-space diagonal Fisher (lambda_ewc=250)
+    result: AA=0.405, BWT=-0.246, Delta-PPL=+9.33 (best replay-free method)

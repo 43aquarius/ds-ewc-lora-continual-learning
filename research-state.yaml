@@ -1,0 +1,7 @@
+project: Dual-Spectrum Null-Space LoRA & Merged DS-EWC-LoRA
+status: CONCLUDING
+current_hypothesis: H4
+scales_tested: [EleutherAI/pythia-70m, Qwen/Qwen2.5-0.5B]
+horizons_tested: [4-task, 8-task]
+seeds: [42, 123, 456]
+ara_level2_grade: Strong Accept (4.67/5.0)

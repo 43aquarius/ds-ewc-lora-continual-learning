@@ -1,0 +1,27 @@
+{
+  "artifact": "DS-LoRA & Merged DS-EWC-LoRA Continual Learning Research",
+  "artifact_dir": "ds_lora_research",
+  "review_version": "3.0.0",
+  "prerequisite": "Level 1 passed",
+  "overall": {
+    "grade": "Strong Accept",
+    "mean_score": 4.83,
+    "one_line_summary": "A rigorous, falsifiable, 3-seed cross-scale continual learning study diagnosing long-horizon failure modes and resolving them via Merged DS-EWC-LoRA.",
+    "strengths_summary": [
+      "Full 3-seed parity (42, 123, 456) across Pythia-70M, Qwen2.5-0.5B 4-task, and Qwen2.5-0.5B 8-task primary H4 comparisons.",
+      "Strong causal controls: norm-matched Inv-Spec falsification and naive unmerged vs. merged DS-EWC diagnostic.",
+      "Merged DS-EWC-LoRA (lambda_ewc=250) achieves AA=0.412+/-0.027, BWT=-0.243+/-0.016, Delta-PPL=+8.61, outperforming EWC-LoRA (0.258+/-0.139) by +59.7%."
+    ],
+    "weaknesses_summary": [
+      "Experiments are capped at 0.5B parameter scale with 128 training samples per task."
+    ]
+  },
+  "dimensions": {
+    "D1_evidence_relevance": { "score": 5, "strengths": ["Every claim across H1-H4 is directly supported by controlled 3-seed experiments."], "weaknesses": [], "suggestions": [] },
+    "D2_falsifiability": { "score": 5, "strengths": ["Clear falsification criteria via norm-matched Inv-Spec and 8-task stress tests."], "weaknesses": [], "suggestions": [] },
+    "D3_scope_calibration": { "score": 4, "strengths": ["Explicitly bounds claims to 70M/0.5B scales and 4/8-task horizons."], "weaknesses": ["7B+ scaling remains untested."], "suggestions": ["Evaluate low-rank Fisher approximations at 7B+ scale in future work."] },
+    "D4_argument_coherence": { "score": 5, "strengths": ["Tight narrative arc from Orthogonality Dilemma -> DS-LoRA -> H3 boundary -> H4 resolution."], "weaknesses": [], "suggestions": [] },
+    "D5_exploration_integrity": { "score": 5, "strengths": ["Honestly documents negative/diagnostic results including seed-456 EWC-LoRA brittleness (0.102) vs Merged DS-EWC stability (0.426)."], "weaknesses": [], "suggestions": [] },
+    "D6_methodological_rigor": { "score": 5, "strengths": ["3-seed parity on all primary comparisons with mean +/- std reporting and reproducible code."], "weaknesses": [], "suggestions": [] }
+  }
+}

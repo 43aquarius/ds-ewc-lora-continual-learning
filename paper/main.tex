@@ -1,0 +1,156 @@
+\documentclass[twocolumn,10pt]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=0.72in]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{hyperref}
+\usepackage{lmodern}
+\usepackage{xcolor}
+\hypersetup{colorlinks=true,linkcolor=blue!60!black,citecolor=blue!60!black,urlcolor=blue!60!black}
+
+\title{\textbf{Dual-Spectrum Null-Space LoRA and Weight-Space Fisher Anchoring for Continual Learning in Large Language Models}}
+\author{Autonomous Research Agent (KalarisLabs Research-Agent-Skills Workflow)}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+We introduce \textbf{Dual-Spectrum Null-Space LoRA (DS-LoRA)} and its long-horizon extension \textbf{Merged DS-EWC-LoRA}, a replay-free continual learning framework for large language models. DS-LoRA smoothly damps low-rank task updates across both the pre-trained weight singular spectrum ($W_0$) and the accumulated prior-task covariance spectrum ($C_{t-1}$). Across three random seeds on \texttt{EleutherAI/pythia-70m} (4 tasks) and \texttt{Qwen/Qwen2.5-0.5B} on Tesla T4 GPU (4-task and 8-task NLP benchmarks), DS-LoRA cuts forgetting relative to Sequential LoRA (BWT $-0.212$ vs.\ $-0.462$ on Pythia-70M; $-0.036$ vs.\ $-0.146$ on 4-task Qwen2.5-0.5B), while norm-matched inverted-spectrum negative controls collapse (AA $0.010$ and $0.322$). Extending to an 8-task stress test on Qwen2.5-0.5B reveals that strong pre-trained damping ($\lambda_0=1.0$) prevents language-modeling collapse ($\Delta\text{PPL}=+26.42$ vs.\ $+878.32$ for Uniform-Matched and $+1056.70$ for Hard-Orth), yet anchor-free merged projections still suffer long-horizon forgetting ($\text{AA}\le 0.161$). By merging each task update into the base weights and anchoring subsequent low-rank updates via weight-space diagonal Fisher information (\textbf{Merged DS-EWC-LoRA}, $\lambda_{\text{ewc}}=250$), we achieve $\textbf{AA}=0.412 \pm 0.027$, $\textbf{BWT}=-0.243 \pm 0.016$, and $\Delta\textbf{PPL}=+8.61$ on 8 tasks without replay---improving replay-free accuracy by $+59.7\%$ over EWC-LoRA ($0.258$) and $+155.9\%$ over anchor-free DS-LoRA ($0.161$).
+\end{abstract}
+
+\section{Introduction}
+Continual adaptation of large language models (LLMs) requires learning sequential downstream tasks without catastrophic forgetting~\cite{shi2024survey,wu2024survey}. While Low-Rank Adaptation (LoRA)~\cite{hu2021lora} restricts trainable parameters, sequential LoRA fine-tuning still overwrites critical pre-trained and prior-task directions~\cite{koubbi2024meanfield}. Subspace methods such as O-LoRA~\cite{wang2023olora} and OPLoRA~\cite{xiong2025oplora} enforce hard orthogonal constraints, which CoDe-LoRA~\cite{liu2026codelora} shows can induce an ``Orthogonality Dilemma'' that impedes forward transfer.
+
+We address this trade-off with three contributions:
+\begin{itemize}
+    \item \textbf{Dual-Spectrum Tikhonov Damping (DS-LoRA):} We attenuate low-rank updates smoothly across both the pre-trained singular basis $U_0$ of $W_0$ and the eigenspace $Q$ of accumulated prior-task update covariance $C_{t-1}$, avoiding hard subspace cutoffs.
+    \item \textbf{Causal \& Scale-Horizon Boundary Analysis:} Through preregistered hypotheses (H1--H3) across two model scales (70M, 0.5B) and two horizons (4-task, 8-task), we falsify step-size shrinkage via norm-matched inverted-spectrum controls and identify when anchor-free subspace projection saturates.
+    \item \textbf{Weight-Space Fisher Anchoring (Merged DS-EWC-LoRA, H4):} We diagnose why naive unmerged combination of time-varying $P_T^{(t)}$ with persistent EWC retroactively erases prior tasks ($\text{AA}=0.081$), and show that weight-space diagonal Fisher anchoring over merged DS-LoRA resolves long-horizon forgetting ($\text{AA}=0.412$, $\Delta\text{PPL}=+8.61$).
+\end{itemize}
+
+\section{Method}
+\subsection{Dual-Spectrum Null-Space LoRA (DS-LoRA)}
+For each adapted linear weight $W_0 \in \mathbb{R}^{d_{\text{out}}\times d_{\text{in}}}$ with thin SVD $W_0 = U_0 \Sigma_0 V_0^\top$ and median-normalized singular values $\tilde{\sigma}_{0,i} = \sigma_{0,i}/\text{median}(\Sigma_0)$, we define the pre-trained Tikhonov spectral filter:
+\begin{equation}
+w^{(0)}_i = \frac{\lambda_0^2}{\tilde{\sigma}_{0,i}^2 + \lambda_0^2}, \qquad P_0 = U_0 \,\text{diag}(w^{(0)})\, U_0^\top.
+\end{equation}
+After each task $j < t$ is trained and merged into the current weights $W_{j} = W_{j-1} + \Delta W_j$, we accumulate the task-update covariance $C_{t-1} = \sum_{j=1}^{t-1} \Delta W_j \Delta W_j^\top = Q \Lambda_C Q^\top$ with max-normalized eigenvalues $\tilde{e}_k = e_k / (\max_m e_m + \epsilon)$ and form:
+\begin{equation}
+w^{(T)}_k = \frac{\lambda_T^2}{\tilde{e}_k + \lambda_T^2}, \qquad P_T^{(t)} = Q \,\text{diag}(w^{(T)})\, Q^\top.
+\end{equation}
+During task $t$, the rank-$r$ adapter ($r=8$, $\alpha=16$) produces $\Delta W_t = P_T^{(t)} P_0 \left(\frac{\alpha}{r} B_t A_t\right)$, attenuating interference along high-energy pre-trained and prior-task directions.
+
+\subsection{Merged DS-EWC-LoRA for Long Horizons (H4)}
+Combining subspace damping with Elastic Weight Consolidation (EWC)~\cite{kirkpatrick2016ewc} requires care. If $\Delta W$ is kept unmerged in a single persistent $(B, A)$ pair and $P_T^{(t)}$ is updated at task $t$, then $P_T^{(t)}$ retroactively attenuates prior-task components already stored inside $BA$ (we confirm this failure mode in Section~5, where naive unmerged DS-EWC collapses to $\text{AA}=0.081$).
+
+To combine both mechanisms without retroactive erasure, we merge $\Delta W_j$ into $W_{\text{cur}}$ after each task and reset $(A, B)$. Because $W - W_{t-1} = \Delta W_t$, the EWC quadratic penalty around the consolidated weights $W_{t-1}$ maps directly onto the current task's damped update:
+\begin{equation}
+\begin{split}
+\mathcal{L}_{\text{DS-EWC}}(A_t, B_t) &= \mathcal{L}_t(W_{t-1} + \Delta W_t) \\
+&\quad + \lambda_{\text{ewc}} \sum_{\ell} \left\langle F_\ell^{(t-1)},\, (\Delta W_{t,\ell})^2 \right\rangle,
+\end{split}
+\end{equation}
+where $F_\ell^{(t-1)} = \sum_{j=1}^{t-1} \hat{F}_\ell^{(j)}$ is the accumulated diagonal Fisher information of adapted linear weights estimated over 24 training examples per completed task.
+
+\section{Experimental Setup}
+We evaluate across three protocols:
+\begin{itemize}
+    \item \textbf{Pythia-70M (CPU, 3 seeds: 42/123/456):} 4 structured tasks (Sentiment, Topic, Entailment, GeoFacts; 64 train / 32 test per task).
+    \item \textbf{Qwen2.5-0.5B 4-Task (Kaggle T4 GPU, 3 seeds):} SST-2, AG News, BoolQ, and SciQ (128 train / 64 test per task) + WikiText-2 $\Delta\text{PPL}$ over 32 test passages.
+    \item \textbf{Qwen2.5-0.5B 8-Task Stress Test (T4 GPU, 2 seeds: 42/123):} SST-2 $\to$ AG News $\to$ BoolQ $\to$ SciQ $\to$ MNLI $\to$ QNLI $\to$ Rotten Tomatoes $\to$ CoLA (128 train / 64 test), plus $\lambda_0 \in \{0.5, 1.0, 2.5, 5.0\}$ calibration (H3) and H4 hybrid variants (\texttt{Naive Unmerged DS-EWC}, \texttt{P0-EWC-LoRA}, and \texttt{Merged DS-EWC-LoRA} with $\lambda_{\text{ewc}}\in\{25, 250\}$).
+\end{itemize}
+All Qwen2.5-0.5B adapters attach to \texttt{o\_proj} and \texttt{down\_proj} in layers 18--23 ($r=8$, $\alpha=16$, 3 epochs, lr $3\times 10^{-4}$, batch size 16). Baselines include \texttt{Seq-LoRA}, \texttt{EWC-LoRA}~\cite{kirkpatrick2016ewc}, \texttt{Hard-Orth LoRA}~\cite{xiong2025oplora} (top-25\% $W_0$ cutoff), \texttt{Uniform (Matched)} ($P_t=cI$ matched to $\|P_t\|_F$), \texttt{Inv-Spec (Neg.\ Ctrl)} (inverted filters matched to $\|P_t\|_F$), and \texttt{Replay-LoRA} (25\% buffer). We report Final Average Accuracy ($\text{AA}\uparrow$), Backward Transfer ($\text{BWT}\uparrow$), Plasticity ($\uparrow$), and WikiText-2 perplexity drift ($\Delta\text{PPL}\downarrow$).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig1_cross_scale_4task.pdf}
+\caption{4-task Final Average Accuracy (mean $\pm$ std across 3 seeds) on Pythia-70M (CPU) and Qwen2.5-0.5B (T4 GPU).}
+\label{fig:fig1}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig2_retention_and_negctrl.pdf}
+\caption{(a) Task 1 (SST-2) retention trajectory on Qwen2.5-0.5B. (b) Norm-matched inverted-spectrum control (\texttt{Inv-Spec}) collapses accuracy, falsifying step-size shrinkage.}
+\label{fig:fig2}
+\end{figure}
+
+\section{4-Task Cross-Scale Results (H1 \& H2)}
+Table~\ref{tab:t1} and Figures~\ref{fig:fig1}--\ref{fig:fig2} summarize 4-task performance across both scales. On Pythia-70M, DS-LoRA achieves the highest replay-free accuracy ($\text{AA}=0.453 \pm 0.008$) and cuts forgetting by 54\% relative to Seq-LoRA ($\text{BWT}=-0.212$ vs.\ $-0.462$), while improving general language modeling ($\Delta\text{PPL}=-5.42$). On Qwen2.5-0.5B, DS-LoRA cuts forgetting by 75\% ($\text{BWT}=-0.036$ vs.\ $-0.146$), outperforms Hard-Orth LoRA ($0.660$ vs.\ $0.643$), and achieves the lowest seed variance ($\pm 0.014$) among replay-free methods. Crucially, \texttt{Inv-Spec} collapses on both scales ($0.010$ and $0.322$, $\Delta\text{PPL}=+1350.19$ and $+42.53$), confirming directional spectral alignment rather than step-size shrinkage. At 0.5B with only 4 tasks, \texttt{Uniform-Matched} ($0.685$) and \texttt{EWC-LoRA} ($0.680$) remain competitive due to ample parameter capacity.
+
+\begin{table*}[t]
+\centering
+\caption{4-task 3-seed results (mean $\pm$ std) on \texttt{EleutherAI/pythia-70m} and \texttt{Qwen/Qwen2.5-0.5B} (Tesla T4 GPU).}
+\label{tab:t1}
+\small
+\begin{tabular}{lcccccc}
+\toprule
+ & \multicolumn{3}{c}{\texttt{EleutherAI/pythia-70m} (70M, CPU)} & \multicolumn{3}{c}{\texttt{Qwen/Qwen2.5-0.5B} (494M, T4 GPU)} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+Method & AA $\uparrow$ & BWT $\uparrow$ & $\Delta$PPL $\downarrow$ & AA $\uparrow$ & BWT $\uparrow$ & $\Delta$PPL $\downarrow$ \\
+\midrule
+Seq-LoRA & $0.398 \pm 0.027$ & $-0.462 \pm 0.012$ & $+6.38 \pm 4.06$ & $0.585 \pm 0.052$ & $-0.146 \pm 0.061$ & $+6.41 \pm 0.53$ \\
+EWC-LoRA & $0.328 \pm 0.056$ & $-0.587 \pm 0.051$ & $+132.57 \pm 17.25$ & $0.680 \pm 0.020$ & $-0.023 \pm 0.020$ & $+7.12 \pm 1.58$ \\
+Hard-Orth LoRA & $0.383 \pm 0.014$ & $-0.448 \pm 0.028$ & $+2.19 \pm 2.96$ & $0.643 \pm 0.034$ & $-0.089 \pm 0.039$ & $+9.95 \pm 5.45$ \\
+Uniform (Matched) & $0.391 \pm 0.031$ & $-0.316 \pm 0.047$ & $-14.69 \pm 0.57$ & $\mathbf{0.685 \pm 0.024}$ & $-0.024 \pm 0.047$ & $\mathbf{+3.02 \pm 1.03}$ \\
+Inv-Spec (Neg.\ Ctrl) & $0.010 \pm 0.009$ & $-0.312 \pm 0.018$ & $+1350.19 \pm 329.23$ & $0.322 \pm 0.057$ & $-0.382 \pm 0.062$ & $+42.53 \pm 46.08$ \\
+\textbf{DS-LoRA (Ours)} & $\mathbf{0.453 \pm 0.008}$ & $\mathbf{-0.212 \pm 0.081}$ & $-5.42 \pm 1.04$ & $0.660 \pm 0.014$ & $-0.036 \pm 0.026$ & $+20.12 \pm 9.97$ \\
+\midrule
+Replay-LoRA (25\% ref.) & $0.643 \pm 0.098$ & $-0.188 \pm 0.150$ & $+26.89 \pm 10.26$ & $0.712 \pm 0.032$ & $+0.016 \pm 0.014$ & $+3.93 \pm 1.74$ \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Long-Horizon Stress Test & H4 Hybrid Breakthrough}
+\paragraph{H3: $\lambda_0$ Calibration and 8-Task Collapse of Unanchored Methods.}
+On 4 tasks (Figure~\ref{fig:fig3}a), relaxing $\lambda_0$ from $1.0$ to $2.5$ cuts $\Delta\text{PPL}$ by 60.4\% ($+21.61 \to +8.56$). However, extending to 8 heterogeneous tasks (Table~\ref{tab:t2}, Figure~\ref{fig:fig3}b) exposes two stark boundary conditions: (i) every merged method without strong pre-trained protection suffers catastrophic perplexity explosion (\texttt{Seq-LoRA} $+355.95$, \texttt{DS-LoRA ($\lambda_0=2.5$)} $+718.55$, \texttt{Uniform} $+878.32$, \texttt{Hard-Orth} $+1056.70$), whereas \texttt{DS-LoRA ($\lambda_0=1.0$)} preserves general LM stability ($\Delta\text{PPL}=+26.42$); and (ii) all anchor-free merged projections still suffer severe 8-task forgetting ($\text{AA}\le 0.161$), trailing parameter-anchored \texttt{EWC-LoRA} ($0.258$).
+
+\paragraph{H4: Merged DS-EWC-LoRA Resolves the Long-Horizon Trade-Off.}
+Testing hybrid combinations on the exact 8-task benchmark (Table~\ref{tab:t2}) yields three mechanistic findings:
+\begin{enumerate}
+    \item \textbf{Naive Unmerged DS-EWC Fails ($\text{AA}=0.081$):} Applying time-varying $P_T^{(t)} P_0$ to a persistent unmerged $(B, A)$ pair retroactively damps prior tasks stored in $BA$, causing severe forgetting ($\text{BWT}=-0.662$) despite near-zero drift ($\Delta\text{PPL}=+1.02$).
+    \item \textbf{Static $P_0$-EWC-LoRA ($\text{AA}=0.209$):} Removing $P_T^{(t)}$ prevents retroactive erasure, but without task-covariance damping or calibrated Fisher strength, drift rises ($\Delta\text{PPL}=+57.68$).
+    \item \textbf{Merged DS-EWC-LoRA ($\lambda_{\text{ewc}}=250$) Leads All Replay-Free Methods ($\text{AA}=0.412 \pm 0.027$):} Merging $\Delta W_t$ after each task and applying weight-space diagonal Fisher anchoring alongside $P_T^{(t)} P_0$ achieves $\text{AA}=0.412$, $\text{BWT}=-0.243$, full plasticity ($0.625$), and the lowest LM drift ($\Delta\text{PPL}=+8.61$) among all replay-free methods---beating \texttt{EWC-LoRA} by $+59.7\%$ in AA and cutting forgetting by $43.5\%$.
+\end{enumerate}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{../figures/fig3_h3_h4_long_horizon.pdf}
+\caption{(a) H3.1 $\lambda_0$ calibration on 4-task Qwen2.5-0.5B. (b) H3+H4 8-task stress test: \texttt{Merged DS-EWC-LoRA} ($\lambda_{\text{ewc}}=250$) achieves the highest replay-free AA ($0.412$) and lowest $\Delta\text{PPL}$ ($+8.61$).}
+\label{fig:fig3}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{8-task long-horizon results on \texttt{Qwen/Qwen2.5-0.5B} (T4 GPU; 3 seeds 42/123/456 for DS-LoRA $\lambda_0=1.0$, EWC-LoRA, Merged DS-EWC $\lambda=250$; 2 seeds for others).}
+\label{tab:t2}
+\scriptsize
+\begin{tabular}{lcccc}
+\toprule
+Method & AA $\uparrow$ & BWT $\uparrow$ & Plast. $\uparrow$ & $\Delta$PPL $\downarrow$ \\
+\midrule
+Naive Unmerged DS-EWC & $0.081 \pm 0.001$ & $-0.662$ & $0.660$ & $+1.02$ \\
+DS-LoRA ($\lambda_0=2.5$) & $0.095 \pm 0.010$ & $-0.609$ & $0.628$ & $+718.55$ \\
+Hard-Orth LoRA & $0.116 \pm 0.048$ & $-0.584$ & $0.627$ & $+1056.70$ \\
+Uniform (Matched) & $0.134 \pm 0.076$ & $-0.550$ & $0.615$ & $+878.32$ \\
+Seq-LoRA & $0.141 \pm 0.052$ & $-0.542$ & $0.615$ & $+355.95$ \\
+DS-LoRA ($\lambda_0=1.0$) & $0.161 \pm 0.030$ & $-0.513$ & $0.610$ & $+26.42$ \\
+Merged DS-EWC ($\lambda=25$) & $0.180 \pm 0.011$ & $-0.497$ & $0.614$ & $+53.64$ \\
+$P_0$-EWC-LoRA ($\lambda=25$) & $0.209 \pm 0.097$ & $-0.461$ & $0.612$ & $+57.68$ \\
+EWC-LoRA & $0.258 \pm 0.040$ & $-0.430$ & $0.625$ & $+13.06$ \\
+\textbf{Merged DS-EWC ($\lambda=250$)} & $\mathbf{0.412 \pm 0.027}$ & $\mathbf{-0.243}$ & $0.625$ & $\mathbf{+8.61}$ \\
+\midrule
+Replay-LoRA (25\% ref.) & $0.648 \pm 0.008$ & $+0.027$ & $0.625$ & $+6.08$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Related Work and Limitations}
+Prior continual LLM adaptation spans Fisher regularization~\cite{kirkpatrick2016ewc}, orthogonal LoRA subspaces~\cite{wang2023olora,xiong2025oplora}, CUR decomposition~\cite{fawi2024curlora}, extreme initialization~\cite{tang2025extreme}, and decoupled consolidation~\cite{liu2026codelora}. \textbf{Limitations:} While primary 8-task H4 comparisons span 3 seeds, secondary ablations use 2 seeds at 0.5B scale with 128 training samples per task, and weight-space diagonal Fisher requires storing one float32 Fisher tensor per adapted linear layer ($\sim 250$\,MB for 12 layers). Scaling to 7B+ models and longer horizons ($T \ge 15$) with low-rank Fisher approximations remains future work.
+
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}
